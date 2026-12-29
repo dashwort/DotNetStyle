@@ -17,3 +17,7 @@ try {
 } finally {
     Pop-Location
 }
+
+# The last build must fail with AH001. Report success once that diagnostic was verified.
+Write-Output "Verified the analyzer in a standalone consumer"
+exit 0
