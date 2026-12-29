@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/DotNetStyle/DotNetStyle.csproj" />
+  <Project Path="tests/AgentHarness.Enforcement.Tests/AgentHarness.Enforcement.Tests.csproj" />
+</Solution>

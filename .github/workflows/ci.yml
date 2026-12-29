@@ -1,0 +1,62 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Scan source
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'gitleaks.zip'
+          Invoke-WebRequest https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e") { throw 'Checksum mismatch' }
+          Expand-Archive $archive "$env:RUNNER_TEMP/scanner"
+          & "$env:RUNNER_TEMP/scanner/gitleaks.exe" dir . --redact --no-banner
+      - run: dotnet restore
+      - run: dotnet build -c Release --no-restore -m:1
+      - run: dotnet test -c Release --no-build -m:1
+      - run: dotnet pack src/DotNetStyle -c Release --no-build -o artifacts
+      - run: ./scripts/test-package.ps1
+      - name: Scan release contents
+        shell: pwsh
+        run: |
+          & "$env:RUNNER_TEMP/scanner/gitleaks.exe" dir artifacts --max-archive-depth 3 --redact --no-banner
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: packages
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet nuget push "packages/*.nupkg" --source https://nuget.pkg.github.com/dashwort/index.json --api-key $env:GH_TOKEN --skip-duplicate
