@@ -88,6 +88,58 @@ public class ReadabilityTests
         Assert.Contains(await Analyze(source), diagnostic => diagnostic.Id == rule);
     }
 
+    [Theory]
+    [InlineData(147, false)]
+    [InlineData(148, true)]
+    public async Task CountsPartialClassCodeTogether(int fields, bool violation)
+    {
+        string members = string.Join("\n", Enumerable.Range(0, fields).Select(i => $"int field{i};"));
+
+        string source = $"partial class Sample\n{{\n{members}\n}}";
+
+        var a = CSharpSyntaxTree.ParseText(source, path: "A/Sample.cs");
+
+        var b = CSharpSyntaxTree.ParseText(source.Replace("field", "extra"), path: "B/Sample.cs");
+
+        var diagnostics = await AnalyzeTrees("Product", a, b);
+
+        Assert.Equal(violation, diagnostics.Any(d => d.Id == "AH014"));
+
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "AH016");
+    }
+
+    [Fact]
+    public async Task RejectsUnnecessaryPartialClass()
+    {
+        var diagnostics = await Analyze("partial class Sample {}");
+
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Id == "AH016");
+    }
+
+    [Fact]
+    public async Task AllowsSingleHandwrittenPartWithGeneratedCompanion()
+    {
+        var manual = CSharpSyntaxTree.ParseText("partial class Sample {}", path: "Sample.cs");
+
+        var generated = CSharpSyntaxTree.ParseText("partial class Sample {}", path: "Sample.g.cs");
+
+        var diagnostics = await AnalyzeTrees("Product", manual, generated);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "AH016");
+    }
+
+    [Theory]
+    [InlineData("record Sample { public Sample(A a,B b,C c,D d,E e,F f,G g,H h) {} }", true)]
+    [InlineData("class Sample(A a,B b,C c,D d,E e,F f,G g,H h) {}", true)]
+    [InlineData("class Sample { public Sample(A a,B b,C c,D d,E e,F f,G g,H h) {} }", true)]
+    [InlineData("class Sample(A a,B b,C c,D d,E e,F f,G g) {}", false)]
+    public async Task LimitsConstructorDependencies(string source, bool violation)
+    {
+        var diagnostics = await Analyze(source);
+
+        Assert.Equal(violation, diagnostics.Any(d => d.Id == "AH015"));
+    }
+
     [Fact]
     public async Task LimitsMethodLength()
     {

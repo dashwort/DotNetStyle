@@ -29,12 +29,13 @@ public sealed class ReadabilityAnalyzer : DiagnosticAnalyzer
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
         [FileLayout, MethodSize, Condition, Ternary, Nesting, Spacing,
-            StatementSpacing, IfBraces, NamedReturn, DisabledRule];
+            StatementSpacing, IfBraces, NamedReturn, DisabledRule, ClassRules.ClassSize, ClassRules.Dependencies, ClassRules.Partial];
 
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
+        context.RegisterSymbolAction(ClassRules.Check, SymbolKind.NamedType);
         context.RegisterSyntaxNodeAction(CheckType, SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration,
             SyntaxKind.InterfaceDeclaration, SyntaxKind.EnumDeclaration, SyntaxKind.RecordDeclaration,
             SyntaxKind.RecordStructDeclaration);
@@ -176,7 +177,7 @@ public sealed class ReadabilityAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(NamedReturn, arrow.Expression.GetLocation()));
     }
 
-    private static DiagnosticDescriptor Rule(string id, string message)
+    internal static DiagnosticDescriptor Rule(string id, string message)
     {
         return new DiagnosticDescriptor(id, message, message, "Readability", DiagnosticSeverity.Error, true);
     }
