@@ -1,11 +1,12 @@
 <Project>
   <PropertyGroup>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <DisallowedWarningSuppressions>AH003;AH004;AH010;AH011;AH012;IDE0011;IDE0055</DisallowedWarningSuppressions>
+    <DisallowedWarningSuppressions>AH001;AH002;AH003;AH004;AH005;AH006;AH007;AH008;AH009;AH010;AH011;AH012;AH013;AH014;AH015;AH016;CA1502;CS1591;IDE0011;IDE0055</DisallowedWarningSuppressions>
   </PropertyGroup>
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
     <CompilerVisibleProperty Include="DisallowedWarningSuppressions" />
+    <CompilerVisibleProperty Include="IsTestProject" />
     <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)DotNetStyle.globalconfig" />
   </ItemGroup>
 </Project>
